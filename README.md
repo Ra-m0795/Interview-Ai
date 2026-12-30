@@ -127,6 +127,25 @@ The goal of InterviewForge AI is to make interview preparation more **personaliz
 
 Rather than preparing from a generic list of interview questions, candidates can receive preparation material based on the actual requirements of the job they are targeting and the skills demonstrated in their resume.
 
+## ▲ Deployment (Vercel)
+
+This repository is pre-configured for **single-project full-stack deployment on Vercel** (Frontend served via CDN + Backend Express API via Serverless Functions on the same origin).
+
+### Option 1: Single Vercel Project (Recommended)
+
+1. Import this repository into [Vercel](https://vercel.com/new) and keep the **Root Directory** as `.` (default).
+   * Vercel will automatically pick up `vercel.json` and `api/index.js`.
+2. Add the following **Environment Variables** in Vercel Project Settings:
+   * `MONGODB_URI` — Your MongoDB connection string (Atlas recommended)
+   * `JWT_SECRET` — A strong random secret for signing auth tokens
+   * `GOOGLE_GENAI_API_KEY` — Your Google Gemini API key
+3. Click **Deploy**.
+
+### Option 2: Separate Frontend & Backend Projects
+
+* **Backend**: Import with Root Directory `Backend`. Set `MONGODB_URI`, `JWT_SECRET`, `GOOGLE_GENAI_API_KEY`, and `CLIENT_URL` (your deployed frontend URL, comma-separated for multiple origins).
+* **Frontend**: Import with Root Directory `Frontend`. Set `VITE_API_URL` to your deployed backend URL.
+
 ## 🔮 Future Improvements
 
 Possible future enhancements include:

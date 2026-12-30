@@ -1,4 +1,14 @@
 {
+  "name": "interview-ai",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "install:all": "npm install --prefix Backend && npm install --prefix Frontend",
+    "build": "npm run build --prefix Frontend",
+    "start": "node Backend/server.js"
+  },
   "dependencies": {
     "gh-pages": "^6.3.0"
   }

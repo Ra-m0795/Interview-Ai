@@ -1,11 +1,44 @@
+const fs = require("fs")
 const { GoogleGenAI } = require("@google/genai")
 const { z } = require("zod")
-const { zodToJsonSchema } = require("zod-to-json-schema")
-const puppeteer = require("puppeteer")
+const puppeteer = require("puppeteer-core")
+const chromium = require("@sparticuz/chromium")
 
-const ai = new GoogleGenAI({
-    apiKey: process.env.GOOGLE_GENAI_API_KEY
-})
+function getAiClient() {
+    if (!process.env.GOOGLE_GENAI_API_KEY) {
+        throw new Error("GOOGLE_GENAI_API_KEY environment variable is not set")
+    }
+    return new GoogleGenAI({
+        apiKey: process.env.GOOGLE_GENAI_API_KEY
+    })
+}
+
+function getLocalChromePath() {
+    if (process.env.CHROMIUM_EXECUTABLE_PATH) {
+        return process.env.CHROMIUM_EXECUTABLE_PATH
+    }
+
+    const candidates =
+        process.platform === "win32"
+            ? [
+                "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+                "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+                "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+                "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+            ]
+            : process.platform === "darwin"
+                ? [
+                    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+                ]
+                : [
+                    "/usr/bin/google-chrome",
+                    "/usr/bin/chromium",
+                    "/usr/bin/chromium-browser",
+                ]
+
+    return candidates.find((p) => fs.existsSync(p))
+}
 
 
 const interviewReportSchema = z.object({
@@ -41,6 +74,7 @@ async function generateInterviewReport({ resume, selfDescription, jobDescription
                         Job Description: ${jobDescription}
 `
 
+    const ai = getAiClient()
     const response = await ai.models.generateContent({
         model: "gemini-3-flash-preview",
         contents: prompt,
@@ -58,22 +92,44 @@ async function generateInterviewReport({ resume, selfDescription, jobDescription
 
 
 async function generatePdfFromHtml(htmlContent) {
-    const browser = await puppeteer.launch()
-    const page = await browser.newPage();
-    await page.setContent(htmlContent, { waitUntil: "networkidle0" })
+    const isServerless =
+        Boolean(process.env.VERCEL) ||
+        Boolean(process.env.AWS_LAMBDA_FUNCTION_VERSION) ||
+        process.env.NODE_ENV === "production"
 
-    const pdfBuffer = await page.pdf({
-        format: "A4", margin: {
-            top: "20mm",
-            bottom: "20mm",
-            left: "15mm",
-            right: "15mm"
+    const launchOptions = isServerless
+        ? {
+            args: chromium.args,
+            defaultViewport: chromium.defaultViewport,
+            executablePath: await chromium.executablePath(),
+            headless: true,
         }
-    })
+        : {
+            args: ["--no-sandbox", "--disable-setuid-sandbox"],
+            executablePath: getLocalChromePath() || (await chromium.executablePath()),
+            headless: true,
+        }
 
-    await browser.close()
+    const browser = await puppeteer.launch(launchOptions)
+    try {
+        const page = await browser.newPage()
+        await page.setContent(htmlContent, { waitUntil: "networkidle0", timeout: 25000 })
 
-    return pdfBuffer
+        const pdfBuffer = await page.pdf({
+            format: "A4",
+            printBackground: true,
+            margin: {
+                top: "20mm",
+                bottom: "20mm",
+                left: "15mm",
+                right: "15mm"
+            }
+        })
+
+        return Buffer.from(pdfBuffer)
+    } finally {
+        await browser.close()
+    }
 }
 
 async function generateResumePdf({ resume, selfDescription, jobDescription }) {
@@ -95,6 +151,7 @@ async function generateResumePdf({ resume, selfDescription, jobDescription }) {
                         The resume should not be so lengthy, it should ideally be 1-2 pages long when converted to PDF. Focus on quality rather than quantity and make sure to include all the relevant information that can increase the candidate's chances of getting an interview call for the given job description.
                     `
 
+    const ai = getAiClient()
     const response = await ai.models.generateContent({
         model: "gemini-3-flash-preview",
         contents: prompt,
