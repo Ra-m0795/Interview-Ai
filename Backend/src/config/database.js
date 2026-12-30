@@ -7,6 +7,7 @@ function getDatabaseUrl() {
     return (
         process.env.DATABASE_URL ||
         process.env.POSTGRES_URL ||
+        process.env.POSTGRES_PRISMA_URL ||
         process.env.POSTGRES_URL_NON_POOLING ||
         ""
     )
@@ -16,20 +17,31 @@ function isLocalDatabaseUrl(url) {
     return /localhost|127\.0\.0\.1/i.test(url) || /sslmode=disable/i.test(url)
 }
 
+function normalizeConnectionString(rawUrl) {
+    try {
+        const parsed = new URL(rawUrl)
+        // Strip sslmode so pg's connection-string parser does not override explicit SSL options
+        // (avoids self-signed certificate errors with Supabase/Neon poolers in pg v8.x).
+        parsed.searchParams.delete("sslmode")
+        return parsed.toString()
+    } catch {
+        return rawUrl
+    }
+}
+
 function getPool() {
     if (!global.__pgPool) {
-        const connectionString = getDatabaseUrl()
-        if (!connectionString) {
+        const rawUrl = getDatabaseUrl()
+        if (!rawUrl) {
             throw new Error(
                 "Database not configured. Set DATABASE_URL or POSTGRES_URL in your Vercel Environment Variables."
             )
         }
 
+        const isLocal = isLocalDatabaseUrl(rawUrl)
         global.__pgPool = new Pool({
-            connectionString,
-            ssl: isLocalDatabaseUrl(connectionString)
-                ? false
-                : { rejectUnauthorized: false },
+            connectionString: isLocal ? rawUrl : normalizeConnectionString(rawUrl),
+            ssl: isLocal ? false : { rejectUnauthorized: false },
             max: 5,
             idleTimeoutMillis: 30000,
             connectionTimeoutMillis: 10000,
