@@ -1,13 +1,13 @@
 const fs = require("fs")
-const { GoogleGenAI } = require("@google/genai")
 const { z } = require("zod")
-const puppeteer = require("puppeteer-core")
-const chromium = require("@sparticuz/chromium")
 
 function getAiClient() {
     if (!process.env.GOOGLE_GENAI_API_KEY) {
-        throw new Error("GOOGLE_GENAI_API_KEY environment variable is not set")
+        const err = new Error("GOOGLE_GENAI_API_KEY environment variable is not set")
+        err.status = 500
+        throw err
     }
+    const { GoogleGenAI } = require("@google/genai")
     return new GoogleGenAI({
         apiKey: process.env.GOOGLE_GENAI_API_KEY
     })
@@ -40,7 +40,6 @@ function getLocalChromePath() {
     return candidates.find((p) => fs.existsSync(p))
 }
 
-
 const interviewReportSchema = z.object({
     matchScore: z.number().describe("A score between 0 and 100 indicating how well the candidate's profile matches the job describe"),
     technicalQuestions: z.array(z.object({
@@ -66,8 +65,6 @@ const interviewReportSchema = z.object({
 })
 
 async function generateInterviewReport({ resume, selfDescription, jobDescription }) {
-
-
     const prompt = `Generate an interview report for a candidate with the following details:
                         Resume: ${resume}
                         Self Description: ${selfDescription}
@@ -85,30 +82,44 @@ async function generateInterviewReport({ resume, selfDescription, jobDescription
     })
 
     return interviewReportSchema.parse(JSON.parse(response.text))
-
-
 }
 
-
-
 async function generatePdfFromHtml(htmlContent) {
+    const puppeteer = require("puppeteer-core")
     const isServerless =
         Boolean(process.env.VERCEL) ||
         Boolean(process.env.AWS_LAMBDA_FUNCTION_VERSION) ||
         process.env.NODE_ENV === "production"
 
-    const launchOptions = isServerless
-        ? {
+    let launchOptions
+    if (isServerless) {
+        const chromiumModule = await import("@sparticuz/chromium")
+        const chromium = chromiumModule.default || chromiumModule
+        launchOptions = {
             args: chromium.args,
             defaultViewport: chromium.defaultViewport,
             executablePath: await chromium.executablePath(),
             headless: true,
         }
-        : {
-            args: ["--no-sandbox", "--disable-setuid-sandbox"],
-            executablePath: getLocalChromePath() || (await chromium.executablePath()),
-            headless: true,
+    } else {
+        const localPath = getLocalChromePath()
+        if (localPath) {
+            launchOptions = {
+                args: ["--no-sandbox", "--disable-setuid-sandbox"],
+                executablePath: localPath,
+                headless: true,
+            }
+        } else {
+            const chromiumModule = await import("@sparticuz/chromium")
+            const chromium = chromiumModule.default || chromiumModule
+            launchOptions = {
+                args: chromium.args,
+                defaultViewport: chromium.defaultViewport,
+                executablePath: await chromium.executablePath(),
+                headless: true,
+            }
         }
+    }
 
     const browser = await puppeteer.launch(launchOptions)
     try {
@@ -133,7 +144,6 @@ async function generatePdfFromHtml(htmlContent) {
 }
 
 async function generateResumePdf({ resume, selfDescription, jobDescription }) {
-
     const resumePdfSchema = z.object({
         html: z.string().describe("The HTML content of the resume which can be converted to PDF using any library like puppeteer")
     })
@@ -161,13 +171,8 @@ async function generateResumePdf({ resume, selfDescription, jobDescription }) {
         }
     })
 
-
     const jsonContent = resumePdfSchema.parse(JSON.parse(response.text))
-
-    const pdfBuffer = await generatePdfFromHtml(jsonContent.html)
-
-    return pdfBuffer
-
+    return generatePdfFromHtml(jsonContent.html)
 }
 
 module.exports = { generateInterviewReport, generateResumePdf }

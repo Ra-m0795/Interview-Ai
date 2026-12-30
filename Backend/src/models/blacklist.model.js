@@ -1,16 +1,23 @@
-const mongoose = require("mongoose")
+const { query } = require("../config/database")
 
-const blacklistTokenSchema = new mongoose.Schema({
-    token: {
-        type: String,
-        required: [ true, "Token is required to added in the blacklist"]
-    }
-},{
-        timestamps: true
-    })
+async function blacklistToken(token) {
+    await query(
+        `INSERT INTO token_blacklist (token)
+         VALUES ($1)
+         ON CONFLICT (token) DO NOTHING`,
+        [token]
+    )
+}
 
+async function isTokenBlacklisted(token) {
+    const result = await query(
+        "SELECT 1 FROM token_blacklist WHERE token = $1 LIMIT 1",
+        [token]
+    )
+    return result.rowCount > 0
+}
 
-    const tokenBlacklistModel = mongoose.model("blacklistToken", blacklistTokenSchema)
-
-
-    module.exports = tokenBlacklistModel
+module.exports = {
+    blacklistToken,
+    isTokenBlacklisted,
+}

@@ -1,12 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "npm install --prefix Backend && npm install --prefix Frontend",
+  "installCommand": "npm install && npm install --prefix Frontend",
   "buildCommand": "npm run build --prefix Frontend",
   "outputDirectory": "Frontend/dist",
   "functions": {
     "api/index.js": {
       "maxDuration": 60,
-      "includeFiles": "Backend/node_modules/@sparticuz/chromium/bin/**"
+      "includeFiles": "node_modules/@sparticuz/chromium/bin/**"
     }
   },
   "rewrites": [

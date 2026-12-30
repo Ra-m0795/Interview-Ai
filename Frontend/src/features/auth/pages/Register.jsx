@@ -1,56 +1,93 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { useAuth } from '../hooks/useAuth'
+import { useState, useEffect } from "react"
+import { Link, useNavigate } from "react-router"
+import "../auth.form.scss"
+import { useAuth } from "../hooks/useAuth"
 
-const  Register = () => {
-
+const Register = () => {
     const navigate = useNavigate()
-    const [username, setUsername]= useState("")
+    const [username, setUsername] = useState("")
     const [email, setEmail] = useState("")
     const [password, setPassword] = useState("")
 
-    const { loading, handleRegister } = useAuth()
+    const { loading, user, error, setError, handleRegister } = useAuth()
+
+    useEffect(() => {
+        setError("")
+    }, [setError])
+
+    useEffect(() => {
+        if (!loading && user) {
+            navigate("/", { replace: true })
+        }
+    }, [loading, user, navigate])
 
     const handleSubmit = async (e) => {
         e.preventDefault()
-        await handleRegister({username,email,password})
-        navigate('/')
-    }
-
-    if(loading){
-        return (<main><h1>Loading......</h1></main>)
+        if (!username.trim() || !email.trim() || !password) {
+            setError("Please fill in username, email, and password.")
+            return
+        }
+        const result = await handleRegister({ username, email, password })
+        if (result.ok) {
+            navigate("/")
+        }
     }
 
     return (
-    <main>
+        <main>
             <div className="form-container">
                 <h1>Register</h1>
 
-                <form onSubmit={handleSubmit}>
+                {error && <div className="form-error" role="alert">{error}</div>}
 
+                <form onSubmit={handleSubmit}>
                     <div className="input-group">
                         <label htmlFor="username">Username</label>
                         <input
-                            onChange={(e) => {setUsername(e.target.value)}}
-                            type="text" id="username" name='username' placeholder='Enter Username' />
+                            value={username}
+                            onChange={(e) => setUsername(e.target.value)}
+                            type="text"
+                            id="username"
+                            name="username"
+                            placeholder="Enter username"
+                            autoComplete="username"
+                            required
+                        />
                     </div>
                     <div className="input-group">
                         <label htmlFor="email">Email</label>
                         <input
-                            onChange={(e) => {setEmail(e.target.value)}}
-                            type="email" id="email" name='email' placeholder='Enter email address'/>
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            type="email"
+                            id="email"
+                            name="email"
+                            placeholder="Enter email address"
+                            autoComplete="email"
+                            required
+                        />
                     </div>
                     <div className="input-group">
-                        <label htmlFor="Password">Password</label>
+                        <label htmlFor="password">Password</label>
                         <input
-                            onChange={(e) => {setPassword(e.target.value)}}
-                            type="Password" id="Password" name='password' placeholder='Enter password'/>
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            type="password"
+                            id="password"
+                            name="password"
+                            placeholder="Enter password (min 4 characters)"
+                            autoComplete="new-password"
+                            minLength={4}
+                            required
+                        />
                     </div>
 
-                    <button className='button primary-button'>Register</button>
+                    <button className="button primary-button" disabled={loading}>
+                        {loading ? "Creating account..." : "Register"}
+                    </button>
                 </form>
 
-                <p>Already have an account? <Link to={"/login"}>Login</Link></p>
+                <p>Already have an account? <Link to="/login">Login</Link></p>
             </div>
         </main>
     )

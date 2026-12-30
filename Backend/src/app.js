@@ -1,7 +1,7 @@
 const express = require("express")
 const cookieParser = require("cookie-parser")
 const cors = require("cors")
-const connectToDB = require("./config/database")
+const { connectToDB, getDatabaseUrl } = require("./config/database")
 
 const app = express()
 
@@ -41,8 +41,30 @@ app.use(cors({
     credentials: true
 }))
 
-app.get("/api/health", (req, res) => {
-    res.status(200).json({ status: "ok", timestamp: new Date().toISOString() })
+app.get("/api/health", async (req, res) => {
+    const databaseConfigured = Boolean(getDatabaseUrl())
+    let databaseConnected = false
+    let databaseError = null
+
+    if (databaseConfigured) {
+        try {
+            await connectToDB()
+            databaseConnected = true
+        } catch (err) {
+            databaseError = err.message
+        }
+    }
+
+    res.status(200).json({
+        status: "ok",
+        node: process.version,
+        databaseConfigured,
+        databaseConnected,
+        databaseError,
+        jwtSecretConfigured: Boolean(process.env.JWT_SECRET),
+        aiConfigured: Boolean(process.env.GOOGLE_GENAI_API_KEY),
+        timestamp: new Date().toISOString()
+    })
 })
 
 app.use("/api", async (req, res, next) => {
@@ -51,7 +73,9 @@ app.use("/api", async (req, res, next) => {
         next()
     } catch (err) {
         console.error("Database connection error:", err)
-        res.status(500).json({ message: "Database connection failed" })
+        res.status(500).json({
+            message: err.message || "Database connection failed"
+        })
     }
 })
 
@@ -69,6 +93,10 @@ app.use((err, req, res, next) => {
 
     if (err.code === "LIMIT_FILE_SIZE") {
         return res.status(413).json({ message: "File too large. Maximum allowed size is 3MB." })
+    }
+
+    if (err.code === "23505") {
+        return res.status(400).json({ message: "Account already exists with this email address or username" })
     }
 
     if (err.message === "Not allowed by CORS") {

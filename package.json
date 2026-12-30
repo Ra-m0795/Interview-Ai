@@ -1,11 +1,14 @@
 {
   "name": "interview-ai",
   "private": true,
+  "workspaces": [
+    "Backend"
+  ],
   "engines": {
-    "node": ">=20"
+    "node": "24.x"
   },
   "scripts": {
-    "install:all": "npm install --prefix Backend && npm install --prefix Frontend",
+    "install:all": "npm install && npm install --prefix Frontend",
     "build": "npm run build --prefix Frontend",
     "start": "node Backend/server.js"
   },
