@@ -127,26 +127,6 @@ The goal of InterviewForge AI is to make interview preparation more **personaliz
 
 Rather than preparing from a generic list of interview questions, candidates can receive preparation material based on the actual requirements of the job they are targeting and the skills demonstrated in their resume.
 
-## ▲ Deployment (Vercel)
-
-This repository is pre-configured for **single-project full-stack deployment on Vercel** (Frontend served via CDN + Backend Express API via Serverless Functions on the same origin).
-
-### Option 1: Single Vercel Project (Recommended)
-
-1. Import this repository into [Vercel](https://vercel.com/new) and keep the **Root Directory** as `.` (default).
-   * Vercel will automatically pick up `vercel.json` and `api/index.js`.
-2. In your Vercel project, go to the **Storage** tab → **Create Database** → choose **Neon** (Postgres) or **Supabase** (Postgres) and connect it to your project.
-   * Vercel automatically sets `POSTGRES_URL` / `DATABASE_URL`. Tables are created automatically on first request — no manual SQL setup needed.
-3. Add the remaining **Environment Variables** in Vercel Project Settings:
-   * `JWT_SECRET` — A strong random secret for signing auth tokens
-   * `GOOGLE_GENAI_API_KEY` — Your Google Gemini API key
-4. Redeploy — then open `/register` to create your account (old MongoDB accounts do not carry over to the new PostgreSQL database).
-
-### Option 2: Separate Frontend & Backend Projects
-
-* **Backend**: Import with Root Directory `Backend`. Connect a Postgres database (`DATABASE_URL` or `POSTGRES_URL`) and set `JWT_SECRET`, `GOOGLE_GENAI_API_KEY`, and `CLIENT_URL` (your deployed frontend URL, comma-separated for multiple origins).
-* **Frontend**: Import with Root Directory `Frontend`. Set `VITE_API_URL` to your deployed backend URL.
-
 ## 🔮 Future Improvements
 
 Possible future enhancements include:

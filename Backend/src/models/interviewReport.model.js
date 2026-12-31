@@ -1,98 +1,102 @@
-const { query, generateId, isValidUuid } = require("../config/database")
+const mongoose = require('mongoose');
 
-function mapReport(row) {
-    if (!row) return null
-    return {
-        _id: row.id,
-        id: row.id,
-        user: row.user_id,
-        title: row.title,
-        jobDescription: row.job_description,
-        resume: row.resume,
-        selfDescription: row.self_description,
-        matchScore: row.match_score,
-        technicalQuestions: row.technical_questions || [],
-        behavioralQuestions: row.behavioral_questions || [],
-        skillGaps: row.skill_gaps || [],
-        preparationPlan: row.preparation_plan || [],
-        createdAt: row.created_at,
-        updatedAt: row.updated_at,
+
+const technicalQuestionSchema = new mongoose.Schema({
+    question: {
+        type: String,
+        required: [ true, "Technical question is required" ]
+    },
+    intention: {
+        type: String,
+        required: [ true, "Intention is required" ]
+    },
+    answer: {
+        type: String,
+        required: [ true, "Answer is required" ]
     }
-}
+}, {
+    _id: false
+})
 
-async function createInterviewReport({
-    user,
-    title,
-    jobDescription,
-    resume = "",
-    selfDescription = "",
-    matchScore = 0,
-    technicalQuestions = [],
-    behavioralQuestions = [],
-    skillGaps = [],
-    preparationPlan = [],
-}) {
-    const id = generateId()
-    const normalizedScore = Math.max(0, Math.min(100, Math.round(Number(matchScore) || 0)))
-    const result = await query(
-        `INSERT INTO interview_reports (
-            id, user_id, title, job_description, resume, self_description,
-            match_score, technical_questions, behavioral_questions, skill_gaps, preparation_plan
-         )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10::jsonb, $11::jsonb)
-         RETURNING *`,
-        [
-            id,
-            user,
-            title || "Untitled Position",
-            jobDescription,
-            resume,
-            selfDescription,
-            normalizedScore,
-            JSON.stringify(technicalQuestions),
-            JSON.stringify(behavioralQuestions),
-            JSON.stringify(skillGaps),
-            JSON.stringify(preparationPlan),
-        ]
-    )
-    return mapReport(result.rows[0])
-}
-
-async function findInterviewReportByIdAndUser(id, userId) {
-    if (!isValidUuid(id) || !isValidUuid(userId)) {
-        return null
+const behavioralQuestionSchema = new mongoose.Schema({
+    question: {
+        type: String,
+        required: [ true, "Technical question is required" ]
+    },
+    intention: {
+        type: String,
+        required: [ true, "Intention is required" ]
+    },
+    answer: {
+        type: String,
+        required: [ true, "Answer is required" ]
     }
-    const result = await query(
-        "SELECT * FROM interview_reports WHERE id = $1 AND user_id = $2 LIMIT 1",
-        [id, userId]
-    )
-    return mapReport(result.rows[0])
-}
+}, {
+    _id: false
+})
 
-async function findAllInterviewReportsByUser(userId) {
-    if (!isValidUuid(userId)) {
-        return []
+const skillGapSchema = new mongoose.Schema({
+    skill: {
+        type: String,
+        required: [ true, "Skill is required" ]
+    },
+    severity: {
+        type: String,
+        enum: [ "low", "medium", "high" ],
+        required: [ true, "Severity is required" ]
     }
-    const result = await query(
-        `SELECT id, user_id, title, match_score, created_at, updated_at
-         FROM interview_reports
-         WHERE user_id = $1
-         ORDER BY created_at DESC`,
-        [userId]
-    )
-    return result.rows.map((row) => ({
-        _id: row.id,
-        id: row.id,
-        user: row.user_id,
-        title: row.title,
-        matchScore: row.match_score,
-        createdAt: row.created_at,
-        updatedAt: row.updated_at,
-    }))
-}
+}, {
+    _id: false
+})
 
-module.exports = {
-    createInterviewReport,
-    findInterviewReportByIdAndUser,
-    findAllInterviewReportsByUser,
-}
+const preparationPlanSchema = new mongoose.Schema({
+    day: {
+        type: Number,
+        required: [ true, "Day is required" ]
+    },
+    focus: {
+        type: String,
+        required: [ true, "Focus is required" ]
+    },
+    tasks: [ {
+        type: String,
+        required: [ true, "Task is required" ]
+    } ]
+})
+
+const interviewReportSchema = new mongoose.Schema({
+    jobDescription: {
+        type: String,
+        required: [ true, "Job description is required" ]
+    },
+    resume: {
+        type: String,
+    },
+    selfDescription: {
+        type: String,
+    },
+    matchScore: {
+        type: Number,
+        min: 0,
+        max: 100,
+    },
+    technicalQuestions: [ technicalQuestionSchema ],
+    behavioralQuestions: [ behavioralQuestionSchema ],
+    skillGaps: [ skillGapSchema ],
+    preparationPlan: [ preparationPlanSchema ],
+    user: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "users"
+    },
+    title: {
+        type: String,
+        required: [ true, "Job title is required" ]
+    }
+}, {
+    timestamps: true
+})
+
+
+const interviewReportModel = mongoose.model("InterviewReport", interviewReportSchema);
+
+module.exports = interviewReportModel;
